@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reel-beatsync"
+version = "0.1.0"
+description = "Lightweight beat/onset detection for short-form video: tempo, beat grid, strong hits (numpy + ffmpeg)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{name = "Naman Kumar Chotia", email = "namankumarchotia@gmail.com"}]
+keywords = ["beat detection", "tempo detection", "music sync",
+            "ffmpeg audio", "onset detection", "bpm detection",
+            "audio analysis", "music beats", "video editing",
+            "reel music", "phonk", "beat grid", "audio beat tracking",
+            "cut on beat", "short-form video"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Multimedia :: Video",
+]
+dependencies = ["numpy"]
+
+[project.urls]
+Homepage = "https://github.com/namankumarchotia-jpg/reel-beatsync"
+Repository = "https://github.com/namankumarchotia-jpg/reel-beatsync"
+Issues = "https://github.com/namankumarchotia-jpg/reel-beatsync/issues"
+
+[project.scripts]
+reel-beatsync = "reel_beatsync.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
