@@ -10,8 +10,10 @@ No network, no API keys.
 
 ## Install
 
+Not on PyPI yet — install from GitHub:
+
 ```bash
-pip install reel-beatsync
+pip install git+https://github.com/namankumarchotia-jpg/reel-beatsync.git
 ```
 
 ffmpeg must be installed separately (`apt install ffmpeg` / `brew
@@ -23,8 +25,8 @@ install ffmpeg`).
 from reel_beatsync import detect_beats
 
 result = detect_beats("song.mp3")
-print(result["bpm"])        # 140.0
-print(result["beats"][:5])  # [0.0, 0.38, 0.81, 1.24, 1.67] — cut times
+print(result["bpm"])        # about 140 for a 140 BPM track (an estimate, not exact)
+print(result["beats"][:5])  # first cut times, about one beat apart
 print(result["hits"][:5])   # strong onsets: kicks, snares, drops
 print(result["downbeats"])  # every 4th beat
 ```
