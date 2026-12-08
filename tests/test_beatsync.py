@@ -122,6 +122,23 @@ def test_detect_beats_click_track_140bpm(tmp_path):
     assert result["bpm"] == pytest.approx(140, abs=5)
 
 
+def test_generated_click_track_detected_at_bpm(tmp_path):
+    """examples/generate_click_track.py output, detected at the right BPM."""
+    script = HERE.parent / "examples" / "generate_click_track.py"
+    for bpm in (120, 140):
+        wav = tmp_path / ("click%d.wav" % bpm)
+        r = subprocess.run(
+            [sys.executable, str(script), "--bpm", str(bpm),
+             "--seconds", "8", "--out", str(wav)],
+            capture_output=True, text=True,
+        )
+        assert r.returncode == 0, r.stderr
+        result = detect_beats(wav)
+        # Within +/-5: onset peaks land on 512-sample frames, so the
+        # estimate is close to the click rate, not exact.
+        assert result["bpm"] == pytest.approx(bpm, abs=5)
+
+
 def test_detect_beats_duration_limits_analysis(tmp_path):
     wav = tmp_path / "click.wav"
     make_click_track(wav, bpm=120, seconds=8)

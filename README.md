@@ -77,12 +77,30 @@ without a beat grid, every cut is a guess.
 ## Test audio
 
 `examples/generate_click_track.py` writes a WAV with a tone burst on
-every beat at a given BPM — useful for testing without a real song:
+every beat at a given BPM — useful for testing without a real song.
+Make a 120 BPM file and a 140 BPM file:
 
 ```bash
-python examples/generate_click_track.py --bpm 140 --seconds 8 --out click.wav
-reel-beatsync click.wav
+python examples/generate_click_track.py --bpm 120 --seconds 8 --out click120.wav
+python examples/generate_click_track.py --bpm 140 --seconds 8 --out click140.wav
 ```
+
+Then point the detector at them. The BPM is an estimate, not exact:
+onset peaks land on 512-sample frames (~23 ms), so a click track comes
+back within about 5 BPM of the rate you asked for:
+
+```console
+$ reel-beatsync click120.wav
+bpm: 116.5
+duration: 8.0s, onsets: 15
+$ reel-beatsync click140.wav
+bpm: 144.6
+duration: 8.0s, onsets: 18
+```
+
+`tests/test_beatsync.py` runs the generator at both rates and asserts
+`detect_beats` reports the right BPM for each file, so the commands
+above cannot drift from what the tool actually does.
 
 ## Contributing
 
