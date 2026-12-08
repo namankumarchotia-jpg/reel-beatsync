@@ -10,10 +10,8 @@ No network, no API keys.
 
 ## Install
 
-Not on PyPI yet — install from GitHub:
-
 ```bash
-pip install git+https://github.com/namankumarchotia-jpg/reel-beatsync.git
+pip install reel-beatsync
 ```
 
 ffmpeg must be installed separately (`apt install ffmpeg` / `brew
