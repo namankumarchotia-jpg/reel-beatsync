@@ -14,6 +14,7 @@ from reel_beatsync.beatsync import (
     FRAME,
     HOP,
     SR,
+    _decode_mono,
     _estimate_tempo,
     _onset_envelope,
     _peak_pick,
@@ -145,7 +146,7 @@ def test_detect_beats_silence_has_no_tempo(tmp_path):
 
 
 def test_detect_beats_missing_file_raises():
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="could not decode audio for beat detection"):
         detect_beats("/nonexistent/nope.wav")
 
 
@@ -167,3 +168,12 @@ def test_cli_quiet_prints_bpm_only(tmp_path):
                         "--quiet"], capture_output=True, text=True)
     assert r.returncode == 0
     assert r.stdout.strip() == str(detect_beats(wav)["bpm"])
+
+
+def test_decode_mono_missing_ffmpeg(monkeypatch):
+    def missing_ffmpeg(*args, **kwargs):
+        raise FileNotFoundError("ffmpeg")
+
+    monkeypatch.setattr(subprocess, "run", missing_ffmpeg)
+    with pytest.raises(RuntimeError, match="ffmpeg not found on PATH"):
+        _decode_mono("track.wav")

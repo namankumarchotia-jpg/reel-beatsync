@@ -27,7 +27,11 @@ def _decode_mono(path, duration=None):
     if duration:
         cmd = ["ffmpeg", "-v", "error", "-t", str(duration), "-i",
                str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
-    r = subprocess.run(cmd, capture_output=True, timeout=300)
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=300)
+    except FileNotFoundError as exc:
+        raise RuntimeError("ffmpeg not found on PATH. Install FFmpeg or add its "
+                           "directory to PATH.") from exc
     if r.returncode != 0 or not r.stdout:
         raise RuntimeError("could not decode audio for beat detection: "
                            + (r.stderr.decode() or "")[-300:])
