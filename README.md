@@ -1,11 +1,11 @@
 # reel-beatsync
 
 Lightweight beat/onset detection for short-form video. Decode an
-audio file with ffmpeg, find onsets with a numpy spectral-flux
+audio file, find onsets with a numpy spectral-flux
 envelope, estimate the tempo, and snap a beat grid to the strongest
 onsets — cut-ready, 1–2 frames early so a cut lands on the beat.
 Deliberately no librosa: it pulls numba and is heavy for a small
-tool. One Python dependency (numpy); ffmpeg must be on PATH.
+tool. One Python dependency (numpy). Plain PCM WAV works without ffmpeg.
 No network, no API keys.
 
 ## Install
@@ -14,8 +14,10 @@ No network, no API keys.
 pip install reel-beatsync
 ```
 
-ffmpeg must be installed separately (`apt install ffmpeg` / `brew
-install ffmpeg`).
+For uncompressed 8-, 16-, 24- or 32-bit integer PCM `.wav` files, you're
+ready to run `reel-beatsync song.wav`. For MP3, compressed WAV and other
+formats Python's `wave` module cannot read, install ffmpeg separately
+(`apt install ffmpeg` / `brew install ffmpeg`).
 
 ## Example (10 lines)
 
@@ -39,7 +41,8 @@ reel-beatsync song.mp3 --quiet   # just the BPM
 
 ## How it works
 
-- Decode mono 22050 Hz via ffmpeg.
+- Decode mono 22050 Hz via Python's `wave` module and numpy for PCM WAV,
+  or ffmpeg for other formats.
 - STFT with numpy (Hann window, 2048 frame, 512 hop), spectral-flux
   onset envelope, peak-pick onsets above a median + MAD threshold.
 - Tempo from an onset-interval histogram, sanity-checked and

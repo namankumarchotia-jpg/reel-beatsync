@@ -1,17 +1,17 @@
 """beatsync — lightweight beat/onset detector (numpy spectral flux).
 Deliberately no librosa: it pulls numba and is heavy for a small tool.
-Method: decode mono 22050 Hz via ffmpeg, STFT with numpy (Hann window,
+Method: decode mono 22050 Hz, STFT with numpy (Hann window,
 2048 frame, 512 hop), spectral flux onset envelope, peak-pick onsets,
 estimate tempo from onset autocorrelation, snap a beat grid to the
 strongest onsets. Cut 1-2 frames BEFORE the beat — feels tighter.
 Phonk is typically 130-150 BPM (often felt half-time): the tempo is
 sanity-checked and halved/doubled into 90-180 BPM.
 
-Needs ffmpeg on PATH to decode audio. numpy is the only Python
-dependency.
+Plain PCM WAV files work without ffmpeg. numpy is the only Python dependency.
 """
 import math
 import subprocess
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +21,56 @@ FRAME = 2048
 HOP = 512
 
 
+def _decode_wav(path, duration):
+    """Read integer PCM and match the mono float32 format used by ffmpeg."""
+    with wave.open(str(path), "rb") as w:
+        width, channels = w.getsampwidth(), w.getnchannels()
+        rate, frames = w.getframerate(), w.getnframes()
+        if width not in (1, 2, 3, 4):
+            raise wave.Error("unsupported PCM width")
+        if duration:
+            frames = min(frames, round(duration * rate))
+        if rate <= 0 or frames <= 0:
+            raise ValueError("invalid sample rate or empty audio")
+        raw = w.readframes(frames)
+        if len(raw) != frames * channels * width:
+            raise ValueError("truncated PCM data")
+
+    if width == 3:
+        # Left-align 24-bit samples in signed int32 to preserve the sign bit.
+        padded = np.zeros((frames * channels, 4), dtype=np.uint8)
+        padded[:, 1:] = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        raw, width = padded, 4
+    dtype = "u1" if width == 1 else f"<i{width}"
+    samples = np.frombuffer(raw, dtype=dtype).astype(np.float32)
+    if width == 1:
+        samples -= 128  # Only 8-bit PCM is unsigned.
+    samples /= 1 << (8 * width - 1)
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if rate == SR:
+        return samples
+
+    # Interpolate one second at a time to bound temporary arrays on long songs.
+    output = np.empty(max(1, round(frames * SR / rate)), dtype=np.float32)
+    positions = np.arange(SR) * (rate / SR)
+    for second, start in enumerate(range(0, frames, rate)):
+        block = samples[start:start + rate + 1]
+        target = output[second * SR:(second + 1) * SR]
+        target[:] = np.interp(positions[:len(target)], np.arange(len(block)), block)
+    return output
+
+
 def _decode_mono(path, duration=None):
+    if Path(path).suffix.lower() == ".wav":
+        try:
+            return _decode_wav(path, duration)
+        except wave.Error:
+            # Preserve ffmpeg support for formats wave cannot read, e.g. ADPCM.
+            pass
+        except (OSError, EOFError, ValueError) as exc:
+            raise RuntimeError(f"could not decode audio for beat detection: {exc}") from exc
+
     cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1",
            "-ar", str(SR), "-f", "f32le", "-"]
     if duration:
@@ -132,7 +181,7 @@ def detect_beats(audio_path, duration=None):
 
 def load_audio_mono(path, duration=None):
     """Decode an audio file to mono float32 samples at 22050 Hz.
-    Returns (samples, sample_rate). Needs ffmpeg on PATH."""
+    Returns (samples, sample_rate). Only plain PCM WAV works without ffmpeg."""
     return _decode_mono(path, duration), SR
 
 

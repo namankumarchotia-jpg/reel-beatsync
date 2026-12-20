@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from reel_beatsync import detect_beats
+from reel_beatsync import detect_beats, load_audio_mono
 from reel_beatsync.beatsync import (
     FRAME,
     HOP,
@@ -101,8 +101,12 @@ def test_estimate_tempo_too_few_onsets_is_none():
     assert _estimate_tempo([], 0.0) is None
 
 
-def test_detect_beats_click_track_120bpm(tmp_path):
-    wav = tmp_path / "click120.wav"
+def test_detect_beats_click_track_120bpm(tmp_path, monkeypatch):
+    def unexpected_ffmpeg(*args, **kwargs):
+        pytest.fail("plain WAV should not start ffmpeg")
+
+    monkeypatch.setattr(subprocess, "run", unexpected_ffmpeg)
+    wav = tmp_path / "click120.WAV"
     make_click_track(wav, bpm=120, seconds=8)
     result = detect_beats(wav)
     assert result["bpm"] == pytest.approx(120, abs=5)
@@ -127,6 +131,53 @@ def test_detect_beats_duration_limits_analysis(tmp_path):
     make_click_track(wav, bpm=120, seconds=8)
     result = detect_beats(wav, duration=4)
     assert result["duration"] == pytest.approx(4.0, abs=0.1)
+
+
+@pytest.mark.parametrize("width", [1, 2, 3, 4])
+def test_wav_pcm_levels(tmp_path, width):
+    path = tmp_path / "levels.wav"
+    scale = 1 << (width * 8 - 1)
+    levels = [-scale, -scale // 2, 0, scale // 2, scale - 1]
+    with wave.open(str(path), "wb") as w:
+        w.setparams((1, width, SR, 0, "NONE", "not compressed"))
+        bias = 128 if width == 1 else 0
+        w.writeframes(b"".join((n + bias).to_bytes(width, "little", signed=width > 1)
+                               for n in levels))
+
+    samples, rate = load_audio_mono(str(path))
+    assert rate == SR
+    assert samples.dtype == np.float32
+    np.testing.assert_allclose(samples, np.array(levels) / scale)
+
+
+def test_wav_stereo_resample_and_trim(tmp_path):
+    path = tmp_path / "stereo.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+        w.writeframes(struct.pack("<hh", 16384, 0) * 24000 +
+                      struct.pack("<hh", -16384, 0) * 24000)
+
+    samples, rate = load_audio_mono(path, duration=0.5)
+    assert rate == SR
+    assert samples.shape == (SR // 2,)
+    assert samples.dtype == np.float32
+    np.testing.assert_allclose(samples, 0.25)
+
+
+@pytest.mark.parametrize("name", ["audio.mp3", "unsupported.wav"])
+def test_ffmpeg_fallback(tmp_path, monkeypatch, name):
+    path = tmp_path / name
+    path.write_bytes(b"not a PCM wave file")
+
+    def fake_ffmpeg(cmd, **kwargs):
+        assert cmd[0] == "ffmpeg"
+        assert cmd[cmd.index("-i") + 1] == str(path)
+        return subprocess.CompletedProcess(cmd, 0, stdout=struct.pack("<f", 0.5))
+
+    monkeypatch.setattr(subprocess, "run", fake_ffmpeg)
+    samples, rate = load_audio_mono(path)
+    assert rate == SR
+    np.testing.assert_array_equal(samples, [0.5])
 
 
 def test_detect_beats_silence_has_no_tempo(tmp_path):
