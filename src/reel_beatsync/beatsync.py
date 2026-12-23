@@ -91,8 +91,8 @@ def _estimate_tempo(onsets, duration):
 def detect_beats(audio_path, duration=None):
     """Returns {bpm, beats, hits, downbeats, onset_count, duration}.
     beats: beat-grid times; hits: strong onsets (kick/snare/drops) for
-    flashes/zoom punches; downbeats: every 4th beat from the first
-    strong onset. All times in seconds, cut-ready (1-2 frames early)."""
+    flashes/zoom punches; downbeats: every 4th returned beat, starting
+    with the first. All times in seconds, cut-ready (1-2 frames early)."""
     y = _decode_mono(audio_path, duration)
     dur = len(y) / SR
     env = _onset_envelope(y)
@@ -118,12 +118,12 @@ def detect_beats(audio_path, duration=None):
         while t >= 0:
             beats.insert(0, round(t, 3))
             t -= period
-        downbeats = beats[::4]
     else:
-        beats, downbeats = [], []
+        beats = []
     # Cut 1-2 frames early (~0.05s at 30fps) so the cut lands on the beat.
     early = 0.05
     beats = [round(max(0.0, b - early), 3) for b in beats]
+    downbeats = beats[::4]
     hits = [round(max(0.0, h - early), 3) for h in hits]
     return {"bpm": bpm, "beats": beats, "hits": hits,
             "downbeats": downbeats, "onset_count": len(onsets),

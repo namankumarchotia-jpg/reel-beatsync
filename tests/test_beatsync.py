@@ -109,6 +109,7 @@ def test_detect_beats_click_track_120bpm(tmp_path):
     assert result["duration"] == pytest.approx(8.0, abs=0.1)
     assert result["onset_count"] >= 10
     assert len(result["beats"]) >= 10
+    assert result["downbeats"] == result["beats"][::4]
     assert result["hits"]
     # Beat grid spacing matches the tempo.
     diffs = np.diff(np.array(result["beats"]))
@@ -141,6 +142,7 @@ def test_detect_beats_silence_has_no_tempo(tmp_path):
     result = detect_beats(wav)
     assert result["bpm"] is None
     assert result["beats"] == []
+    assert result["downbeats"] == []
     assert result["hits"] == []
 
 

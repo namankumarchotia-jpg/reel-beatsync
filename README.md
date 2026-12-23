@@ -26,7 +26,7 @@ result = detect_beats("song.mp3")
 print(result["bpm"])        # about 140 for a 140 BPM track (an estimate, not exact)
 print(result["beats"][:5])  # first cut times, about one beat apart
 print(result["hits"][:5])   # strong onsets: kicks, snares, drops
-print(result["downbeats"])  # every 4th beat
+print(result["downbeats"])  # every 4th cut time, starting at beats[0]
 ```
 
 Or from the command line:
